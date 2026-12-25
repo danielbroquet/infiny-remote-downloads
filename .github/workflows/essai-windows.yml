@@ -26,9 +26,10 @@ jobs:
           "installé : $((Get-Item "$d\Infiny Remote.exe").VersionInfo.ProductVersion)"
           npm install --no-save --no-audit --no-fund playwright-core@1.56.0 | Out-Null
           Start-Process "$d\Infiny Remote.exe" -ArgumentList '--remote-debugging-port=9333'
-          node essai.mjs; if ($LASTEXITCODE) { throw 'essai échoué' }
+          node essai.mjs; $essai = $LASTEXITCODE
           Start-Process "$d\Desinstaller.exe" -ArgumentList '/S' -Wait; Start-Sleep 8
           if (Test-Path "$d\Infiny Remote.exe") { throw 'désinstallation incomplète' }; 'désinstallé'
+          if ($essai) { throw 'essai de connexion échoué' }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: images, path: '*.png', retention-days: 3 }
