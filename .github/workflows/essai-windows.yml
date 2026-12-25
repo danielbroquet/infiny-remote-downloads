@@ -1,0 +1,34 @@
+# Installe la version publiée sur un vrai Windows, l'ouvre, demande un code, puis la désinstalle.
+# Avec un code : rejoint un ordinateur d'essai et photographie l'image reçue.
+name: Essai Windows
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: 'Version publiée (ex. v0.2.0)', required: true }
+      code: { description: 'Code à rejoindre (facultatif)', default: '' }
+permissions: { contents: read }
+jobs:
+  essai:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env: { VERSION: '${{ inputs.version }}', CODE: '${{ inputs.code }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          $u = "https://github.com/${{ github.repository }}/releases/download/$env:VERSION"
+          curl.exe -fsSL -O "$u/Infiny-Remote-Windows.exe"; curl.exe -fsSL -O "$u/SHA256SUMS"
+          $h = (Get-FileHash Infiny-Remote-Windows.exe -Algorithm SHA256).Hash.ToLower()
+          if (-not (Select-String -Path SHA256SUMS -Pattern "$h  Infiny-Remote-Windows.exe" -SimpleMatch -Quiet)) { throw 'empreinte différente' }
+          Start-Process .\Infiny-Remote-Windows.exe -ArgumentList '/S' -Wait
+          $d = "$env:LOCALAPPDATA\Programs\Infiny Remote"
+          foreach ($f in "$d\Infiny Remote.exe", "$d\Desinstaller.exe", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Infiny Remote.lnk") { if (-not (Test-Path $f)) { throw "absent : $f" } }
+          "installé : $((Get-Item "$d\Infiny Remote.exe").VersionInfo.ProductVersion)"
+          npm install --no-save --no-audit --no-fund playwright-core@1.56.0 | Out-Null
+          Start-Process "$d\Infiny Remote.exe" -ArgumentList '--remote-debugging-port=9333'
+          node essai.mjs; if ($LASTEXITCODE) { throw 'essai échoué' }
+          Start-Process "$d\Desinstaller.exe" -ArgumentList '/S' -Wait; Start-Sleep 8
+          if (Test-Path "$d\Infiny Remote.exe") { throw 'désinstallation incomplète' }; 'désinstallé'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: images, path: '*.png', retention-days: 3 }
