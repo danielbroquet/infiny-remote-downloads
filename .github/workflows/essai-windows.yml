@@ -1,4 +1,5 @@
 # Installe la version publiée sur un vrai Windows, l'ouvre, demande un code, puis la désinstalle.
+# Sans code : enregistre aussi un ordinateur, puis y revient sans code ni accord.
 # Avec un code : rejoint un ordinateur d'essai et photographie l'image reçue.
 name: Essai Windows
 on:
@@ -27,6 +28,8 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright-core@1.56.0 | Out-Null
           Start-Process "$d\Infiny Remote.exe" -ArgumentList '--remote-debugging-port=9333'
           node essai.mjs; $essai = $LASTEXITCODE
+          Get-Process 'Infiny Remote' -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+          if (-not $env:CODE) { node appareil.mjs; $essai += $LASTEXITCODE }
           Start-Process "$d\Desinstaller.exe" -ArgumentList '/S' -Wait; Start-Sleep 8
           if (Test-Path "$d\Infiny Remote.exe") { throw 'désinstallation incomplète' }; 'désinstallé'
           if ($essai) { throw 'essai de connexion échoué' }
