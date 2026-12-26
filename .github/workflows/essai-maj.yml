@@ -1,0 +1,21 @@
+# Essaie la mise à jour en un clic sur un vrai Windows, à partir d'un brouillon qui contient ancienne.exe, nouvelle.exe et liste.json.
+name: Essai mise à jour
+on:
+  workflow_dispatch:
+    inputs:
+      brouillon: { description: 'Étiquette du brouillon', required: true }
+permissions: { contents: write } # Nécessaire seulement pour lire un brouillon.
+jobs:
+  essai:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ inputs.brouillon }}', NOM: 'Infiny Remote' }
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          gh release download $env:TAG -R ${{ github.repository }}
+          npm install --no-save --no-audit --no-fund playwright-core@1.56.0 | Out-Null
+          Start-Process .\ancienne.exe -ArgumentList '/S' -Wait
+          $i = "$env:USERPROFILE\Desktop\$env:NOM.lnk"; if (-not (Test-Path $i)) { throw 'icône absente après installation' }; Remove-Item $i
+          node maj.mjs; if ($LASTEXITCODE) { throw 'essai échoué' }
